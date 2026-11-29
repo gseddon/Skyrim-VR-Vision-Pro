@@ -1855,11 +1855,14 @@ static HRESULT create_texture(void *this, const uint32_t *desc, uint32_t dim, ui
         vx_log("Direct3D: texture %ux%u (%ud) x%u mips %u format %u samples %u usage %u bind %#x cpu %#x misc %#x -> %#x", desc[TD_WIDTH], desc[TD_HEIGHT],
                dim, desc[TD_ARRAY], desc[TD_MIPS], desc[TD_FORMAT], desc[TD_SAMPLES], desc[TD_USAGE], desc[TD_BIND], desc[TD_CPU], desc[TD_MISC], (unsigned)hr);
     if (!t) { if (out) *out = NULL; return hr; }
-    if (!init && (desc[TD_BIND] & 0x40)) zero_depth_texture(d, t);   // (D3D11_BIND_DEPTH_STENCIL)
-    if (init) {
-        uint32_t subs = t->desc[TD_MIPS] * t->desc[TD_ARRAY];
-        for (uint32_t s = 0; s < subs; s++)
-            if (init[s].data) upload_texture(NULL, t, s, NULL, init[s].data, init[s].pitch, init[s].slice_pitch);
+    // Texture initialization may run on threads that never call d3d_flush.
+    @autoreleasepool {
+        if (!init && (desc[TD_BIND] & 0x40)) zero_depth_texture(d, t);   // (D3D11_BIND_DEPTH_STENCIL)
+        if (init) {
+            uint32_t subs = t->desc[TD_MIPS] * t->desc[TD_ARRAY];
+            for (uint32_t s = 0; s < subs; s++)
+                if (init[s].data) upload_texture(NULL, t, s, NULL, init[s].data, init[s].pitch, init[s].slice_pitch);
+        }
     }
     if (!out) { d3d_release(&t->base); return S_FALSE; }   // a validation-only call
     *out = t;
